@@ -1,0 +1,73 @@
+#include <iostream>
+#include <vector>
+#include <fstream>
+#include <cmath>
+using namespace std;
+
+// Исходная функция (можешь изменить под свою)
+double f(double x) {
+    return 2 * pow(x, 2) + 3 * x + 1;
+}
+
+// Таблица конечных разностей
+vector<vector<double>> buildDiffTable(const vector<double>& y) {
+    int n = y.size();
+    vector<vector<double>> diff(n, vector<double>(n));
+    for (int i = 0; i < n; i++)
+        diff[i][0] = y[i];
+
+    for (int j = 1; j < n; j++)
+        for (int i = n - 1; i >= j; i--)
+            diff[i][j] = diff[i][j - 1] - diff[i - 1][j - 1];
+
+    return diff;
+}
+
+// Интерполяция по формуле Ньютона назад
+double newtonBackward(double x, const vector<double>& X, const vector<vector<double>>& diff, double h) {
+    int n = X.size();
+    double q = (x - X[n - 1]) / h;
+    double result = diff[n - 1][0];
+    double q_term = 1.0;
+
+    for (int i = 1; i < n; i++) {
+        q_term *= (q + i - 1) / i;
+        result += q_term * diff[n - 1][i];
+    }
+    return result;
+}
+
+int main() {
+    ifstream fin("input.txt");
+    ofstream fout("output.txt");
+
+    if (!fin.is_open() || !fout.is_open()) {
+        cerr << "Ошибка открытия файла!" << endl;
+        return 1;
+    }
+
+    double x_min, x_max, h, step;
+    fin >> x_min >> x_max >> h >> step;
+
+    // === Создание таблицы значений ===
+    vector<double> X, Y;
+    for (double x = x_min; x <= x_max + 1e-9; x += h) {
+        X.push_back(x);
+        Y.push_back(f(x));
+    }
+
+    // === Таблица конечных разностей ===
+    auto diff = buildDiffTable(Y);
+
+    fout << "x\tf(x)\tP(x)\n";
+    for (double x = x_min; x <= x_max + 1e-9; x += step) {
+        double interp = newtonBackward(x, X, diff, h);
+        fout << x << "\t" << f(x) << "\t" << interp << "\n";
+    }
+
+    fout.close();
+    fin.close();
+
+    cout << "Результаты записаны в output.txt\n";
+    return 0;
+}
